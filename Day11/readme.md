@@ -31,15 +31,10 @@ kubectl config current-context
 
 ```
 # 1. Output <nodename> <role> for all nodes to /tmp/nodes.txt
-kubectl get nodes -o custom-columns='NAME:.metadata.name,ROLE:.metadata.labels.node-role\.kubernetes\.io/control-plane' --no-headers | \
-awk '{
-  role = ($2 != "<none>" && $2 != "") ? "control-plane" : "worker";
-  print $1, role
-}' > /tmp/nodes.txt
+kubectl get nodes --no-headers | awk '{print $1, $3}' > /tmp/nodes.txt
 
 # 2. Output the Kubernetes server version to /tmp/k8s-version.txt
-kubectl version 2>/dev/null | grep -i "Server Version" | awk '{print $3}' > /tmp/k8s-version.txt || \
-kubectl version -o json | jq -r '.serverVersion.gitVersion' > /tmp/k8s-version.txt
+kubectl version | grep "Server Version:" | awk '{print $3}' > /tmp/k8s-version.txt
 ```
 
 ## Task 2 — Static pod (5%)
