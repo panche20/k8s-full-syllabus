@@ -653,7 +653,9 @@ kubectl exec -n cka-8 cache -- curl -s --connect-timeout 2 api
 **Test 4: DNS resolution from any pod (Should succeed)**
 
 ```
-kubectl exec -n cka-8 db -- nslookup kubernetes.default
+# Built-in DNS lookup test inside nginx:1.25:
+kubectl exec -n cka-8 db -- getent hosts kubernetes.default
+kubectl exec -n cka-8 api -- getent hosts db
 ```
 
 *Expected Output: Resolves IP address for kubernetes.default.svc.cluster.local.*
