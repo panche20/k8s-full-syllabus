@@ -736,7 +736,6 @@ cka-pvc   Bound    cka-pv   2Gi        RWO            cka-sc         5s
 *Create the pod that writes its hostname to /data/hostname.txt and sleeps:*
 
 ```
-Bash
 cat <<EOF | kubectl apply -f -
 apiVersion: v1
 kind: Pod
@@ -747,7 +746,7 @@ spec:
   containers:
   - name: writer
     image: busybox:1.36
-    command: ["sh", "-c", "hostname > /data/hostname.txt && sleep 3600"]
+    command: ["sh", "-c", "echo \"\$HOSTNAME\" > /data/hostname.txt && sleep 3600"]
     volumeMounts:
     - name: storage-vol
       mountPath: /data
