@@ -1,4 +1,5 @@
-Core DNS : kubectl get configmap coredns -n kube-system -o yaml
+**Core DNS : kubectl get configmap coredns -n kube-system -o yaml**
+
 apiVersion: v1
 data:
   Corefile: |
