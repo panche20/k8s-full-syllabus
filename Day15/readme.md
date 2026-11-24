@@ -608,7 +608,7 @@ kubectl get pods -n external-secrets -w
 
 # Use the Fake provider for learning (no AWS needed)
 cat <<EOF | kubectl apply -f -
-apiVersion: external-secrets.io/v1beta1
+apiVersion: external-secrets.io/v1
 kind: ClusterSecretStore
 metadata:
   name: fake-store
@@ -623,7 +623,7 @@ spec:
       - key: "/prod/app/api_key"
         value: "fake_api_key_abc123"
 ---
-apiVersion: external-secrets.io/v1beta1
+apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
   name: app-secrets
