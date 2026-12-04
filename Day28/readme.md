@@ -198,8 +198,7 @@ kubectl set image deployment/bad-image nginx=nginx:1.25
 
 ```
 kubectl run oom-test --image=polinux/stress --restart=Never \
-  --limits=memory=50Mi --requests=memory=50Mi \
-  -- stress --vm 1 --vm-bytes 150M --vm-hang 0
+  --overrides='{"spec":{"containers":[{"name":"oom-test","image":"polinux/stress","args":["stress","--vm","1","--vm-bytes","150M","--vm-hang","0"],"resources":{"limits":{"memory":"50Mi"},"requests":{"memory":"50Mi"}}}]}}'
 ```
 
 **Predict**: Which layer kills the process — Kubernetes, or the Linux kernel?
@@ -218,8 +217,7 @@ Look in the Containers → Last State block, not the Events table: Terminated, R
 ```
 kubectl delete pod oom-test
 kubectl run oom-test --image=polinux/stress --restart=Never \
-  --limits=memory=300Mi --requests=memory=300Mi \
-  -- stress --vm 1 --vm-bytes 150M --vm-hang 0
+  --overrides='{"spec":{"containers":[{"name":"oom-test","image":"polinux/stress","args":["stress","--vm","1","--vm-bytes","150M","--vm-hang","0"],"resources":{"limits":{"memory":"300Mi"},"requests":{"memory":"300Mi"}}}]}}'
 ```
 
 **Debrief**: Same CrashLoopBackOff container state as Lab 5 below, completely different root cause and layer (kernel, not app code). If you only look at the top-level Waiting: CrashLoopBackOff, Labs 4 and 5 look identical — you have to go one level deeper into Last State to tell them apart. That's the whole point of this 
