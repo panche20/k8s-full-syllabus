@@ -389,7 +389,11 @@ EOF
 kubectl get cronjobs.batch
 
 # See logs from completed job
-kubectl logs -l job-name=$(kubectl get jobs --sort-by=.metadata.creationTimestamp -o custom-columns=":metadata.name" --no-headers | tail -n 1)
+# Get the latest Job name
+JOB=$(kubectl get jobs --sort-by=.metadata.creationTimestamp -o name | tail -n 1)
+
+# Fetch logs
+kubectl logs "$JOB"
 ```
 
 **Exercise 4: HPA load test**
