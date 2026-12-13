@@ -461,107 +461,110 @@ kubectl get pv
 **Exercise 4: StatefulSet with volumeClaimTemplates (production pattern)**
 
 ```
-With dynamic storage provisioned via local-path, you can eliminate manual PV definitions, host directory creation (mkdir), and nodeSelector pinning. The local-path provisioner handles volume creation automatically.
+# 1.Verify dynamic storage provisioner and default StorageClass:
+# Confirm local-path is already installed and marked as (default) in your cluster:
 
-# 1. Create the Secret
+kubectl get storageclass
+kubectl get pods -n local-path-storage
 
-kubectl create secret generic db-creds \
-  --from-literal='username=admin' \
-  --from-literal='password=S3cr3t!' \
+# If local-path is not set as default yet, run:
+
+kubectl patch storageclass local-path -p '{"metadata": {"annotations":{"storageclass.kubernetes.io/is-default-class":"true"}}}'
+
+# 2.Create a Secret for the Redis password:
+# Create a Secret named redis-auth that supplies the password via environment variable or CLI flag:
+
+kubectl create secret generic redis-auth \
+  --from-literal='password=R3d1sP@ss!' \
   --dry-run=client -o yaml | kubectl apply -f -
 
-# 2. Deploy Headless Service and StatefulSet
-
-Because local-path is configured as the default StorageClass (or referenced explicitly via storageClassName: local-path), the volumeClaimTemplates will dynamically provision the PV upon pod creation.
+# Deploy the headless Service and Redis StatefulSet
+# Deploy a headless Service (redis-headless) and a StatefulSet (redis) using redis:8-alpine with AOF persistence (--appendonly yes) writing to /data:
 
 cat <<'EOF' | kubectl apply -f -
 apiVersion: v1
 kind: Service
 metadata:
-  name: postgres-headless
+  name: redis-headless
 spec:
   clusterIP: None
   selector:
-    app: postgres
+    app: redis
   ports:
-    - port: 5432
+    - name: redis
+      port: 6379
+      targetPort: 6379
 ---
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
-  name: postgres
+  name: redis
 spec:
-  serviceName: postgres-headless
+  serviceName: redis-headless
   replicas: 1
   selector:
     matchLabels:
-      app: postgres
+      app: redis
   template:
     metadata:
       labels:
-        app: postgres
+        app: redis
     spec:
       containers:
-        - name: postgres
-          image: postgres:15-alpine
+        - name: redis
+          image: redis:8-alpine
+          command:
+            - sh
+            - -c
+            - exec redis-server --appendonly yes --requirepass "$REDIS_PASSWORD"
+          ports:
+            - containerPort: 6379
           env:
-            - name: PGDATA
-              value: /var/lib/postgresql/data/pgdata
-            - name: POSTGRES_PASSWORD
+            - name: REDIS_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: db-creds
+                  name: redis-auth
                   key: password
-            - name: POSTGRES_USER
-              valueFrom:
-                secretKeyRef:
-                  name: db-creds
-                  key: username
           volumeMounts:
-            - name: pgdata
-              mountPath: /var/lib/postgresql/data
+            - name: redis-data
+              mountPath: /data
   volumeClaimTemplates:
     - metadata:
-        name: pgdata
+        name: redis-data
       spec:
-        accessModes: [ReadWriteOnce]
+        accessModes:
+          - ReadWriteOnce
         storageClassName: local-path
         resources:
           requests:
             storage: 1Gi
 EOF
 
-# 3. Verify Automatic Provisioning & Startup
-Check PVC and PV status:
+# 4.Verify Pod readiness and dynamic PVC binding:
+# Wait for redis-0 to become Ready, then check that redis-data-redis-0 is Bound to a dynamically provisioned PV:
 
+kubectl wait --for=condition=Ready pod/redis-0 --timeout=120s
+kubectl get pods -l app=redis
 kubectl get pvc,pv
 
-(Status for pgdata-postgres-0 will change to Bound automatically to a newly generated pvc-... PV).
-# Verify the Pod is running
+# Write test data and verify persistence across Pod deletion
+# Write a key-value pair into Redis, delete redis-0 so the StatefulSet recreates it, and verify the key survives from the local-path volume:
 
-kubectl get pods -l app=postgres
+kubectl exec -i redis-0 -- sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli SET lab:status "persistent_hello"'
+kubectl exec -i redis-0 -- sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli GET lab:status'
 
-# 4. Test Data Persistence Across Pod Restart
-Create a database table and insert a record:
+kubectl delete pod redis-0
+kubectl wait --for=condition=Ready pod/redis-0 --timeout=120s
 
-kubectl exec -it postgres-0 -- psql -U admin -d postgres -c "CREATE TABLE test_table (id serial PRIMARY KEY, data text);"
-kubectl exec -it postgres-0 -- psql -U admin -d postgres -c "INSERT INTO test_table (data) VALUES ('persistent_hello');"
+kubectl exec -i redis-0 -- sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli GET lab:status'
 
-# Delete the Pod:
-kubectl delete pod postgres-0
+# Clean up Redis lab resources
+# Delete the StatefulSet, headless Service, PVC, and Secret when finished:
 
-# Wait for StatefulSet to recreate the pod and verify the data:
-kubectl wait --for=condition=Ready pod/postgres-0 --timeout=60s
-kubectl exec -it postgres-0 -- psql -U admin -d postgres -c "SELECT * FROM test_table;"
-
-(The record persistent_hello will be returned).
-
-# 5. Clean Up
-
-kubectl delete statefulset postgres
-kubectl delete svc postgres-headless
-kubectl delete pvc pgdata-postgres-0
-kubectl delete secret db-creds
+kubectl delete statefulset redis --wait=true
+kubectl delete svc redis-headless
+kubectl delete pvc redis-data-redis-0
+kubectl delete secret redis-auth
 ```
 
 ## Part 9: Interview Questions — Day 5
