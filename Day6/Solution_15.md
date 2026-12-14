@@ -79,6 +79,8 @@ kind: Pod
 metadata:
   name: full-stack
   namespace: ckad-15
+  labels:
+    app: full-stack
 spec:
   containers:
     # Main application container
